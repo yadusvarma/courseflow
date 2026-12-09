@@ -18,7 +18,14 @@
 *.zip
 *.tar.gz
 *.rar
+!/.mvn/wrapper/maven-wrapper.jar
+
+# Maven build output
+/target/
 
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*
 replay_pid*
+
+# IntelliJ IDEA workspace and project metadata
+.idea/
