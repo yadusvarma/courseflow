@@ -6,7 +6,7 @@
 
 Build a minimal, runnable course-registration service for one course offering. The system must support learner enrollment, course dropping, prerequisite eligibility validation, and FIFO waitlist management.
 
-The service must:
+The implemented service:
 
 - Enforce offering capacity without over-enrollment.
 - Allow at most one active enrollment per learner at a time; a learner may apply again after a voluntary drop.
@@ -19,9 +19,13 @@ The service must:
 - Remove a waitlisted learner if they are found ineligible during promotion, then continue scanning in FIFO order.
 - Give existing eligible waitlisted learners priority over new applicants; if no eligible waiter exists, allow a new eligible applicant to use a vacant seat.
 - Preserve enrollment, capacity, waitlist, and prerequisite state across successful, failed, and invalid operations.
-- Provide focused automated tests for normal, duplicate, prerequisite, waitlist, drop, final-seat contention, and concurrent duplicate-drop scenarios.
+- Has focused automated tests for normal, duplicate, prerequisite, waitlist, drop, and the owner-selected concurrency safeguards.
 
 The approved baseline is a Java 21-compatible service with a thin CLI demonstration interface, Maven Wrapper, JUnit 5, and an in-memory registration store. Course-specific offering configuration is loaded and validated from an external properties file at startup. State-changing service operations are synchronized within the process. The system remains independent of frontend, catalog, payment, identity, multi-term, deployment, HTTP, and database concerns.
+
+## Source Requirements and Project-Owner Decisions
+
+The assessment establishes the bounded one-offering workflow and exactly seven source acceptance criteria. The detailed lifecycle, active-only enrollment interpretation, ALL-prerequisite model, ineligible-waiter cancellation, existing-waiter priority, vacant-seat policy, and technical baseline are project-owner-approved assumptions or decisions, not additional source requirements. Their provenance is distinguished in `01-requirements-analysis.md` and `03-assumptions-and-decisions.md`.
 
 ## System Boundaries
 

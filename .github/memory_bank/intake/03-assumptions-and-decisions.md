@@ -2,33 +2,41 @@
 
 ## Confirmed Source Requirements
 
-The following requirements originate from the source requirements brief:
+The assessment brief supplied for this project states the following source requirements:
 
-- Exactly one course offering is in scope.
-- A learner may not be enrolled more than once in the same offering at the same time.
-- Full capacity moves an eligible learner to a waitlist.
-- A seat opened by dropping an enrolled learner triggers promotion.
-- Promotion uses the earliest eligible waitlisted learner.
-- Ineligible learners must not be enrolled or promoted.
-- Invalid and duplicate operations must remain safe and clear.
-- Required tests include capacity, duplicates, FIFO promotion, prerequisites, and invalid/repeated drops.
-- Concurrent behavior matters if the implementation environment exposes concurrent requests.
-- AI-assisted engineering activity and independent verification must be documented.
-- No frontend, catalog, payments, identity integration, multi-term registration, deployment, or database infrastructure is required.
+- Support enrollment, dropping, and FIFO waitlist promotion for one course offering.
+- A learner may enroll only once.
+- When full, eligible learners join the waitlist; when a seat opens, promote the earliest eligible learner.
+- Use the supplied starter's data model. If there is no starter, a small service or command-line prototype with an in-memory store is sufficient.
+- State prerequisite and waitlist assumptions, and explicitly define whether an ineligible learner is skipped or remains waiting; apply the selected policy consistently.
+- The source contains exactly AC-1 through AC-7. Their exact scope is reproduced in `01-requirements-analysis.md`; project-owner decisions are not additional source acceptance criteria.
+- The assessment excludes a frontend, catalog, payments, identity integrations, multi-term registration, deployment, and a new database unless required by the starter. It does not ask for separate implementation scenarios or a configurable policy engine.
 
-The source brief file was not available at its recorded repository path during the latest inspection. The source-derived summary above is retained from earlier repository review; the project-owner decisions below are the authoritative resolution of the identified business ambiguities.
+The original phrase is "A learner may enroll only once." It does not clarify whether this restriction applies for the learner's lifetime in the offering or only while an enrollment is active. The lifetime interpretation was possible; D-2 records the project owner's selected active-enrollment interpretation.
+
+The source brief was present in the repository root during initial discovery. At a later review it was unavailable at its previously recorded repository path. That is a repository-location observation only; the assessment brief was supplied separately and this record uses its requirements. Implementation has since been completed.
 
 ## Approved Project-Owner Decisions
 
 | ID | Decision | Approved Rule |
 |---|---|---|
 | D-1 | Application versus enrollment | An application is a learner's request to join; enrollment is allocation of a seat. A request may be rejected or waitlisted without becoming an enrollment. A learner may apply multiple times over time. An ineligible rejection creates no enrollment or waitlist entry and does not prevent a later fresh application. |
-| D-2 | Active enrollment limit | A learner may have at most one active enrollment at a time, not a lifetime enrollment. After voluntary drop, a fresh eligible application is allowed and receives no prior priority. |
-| D-3 | Prerequisite model | The offering has a set of required prerequisite IDs; the learner has completed prerequisite IDs. Eligibility requires every offering prerequisite to be in the learner's completed set. Check on application and immediately before promotion. |
-| D-4 | Waitlist admission and promotion safeguard | Only eligible learners may join the waitlist. If a queued learner is found ineligible immediately before promotion, cancel and remove that waitlist registration, then continue through the queue in FIFO order. Later eligibility requires a fresh application and new queue position. |
-| D-5 | Existing-waiter priority | Existing eligible waitlisted learners have priority over new applicants. Validate a new application before any promotion side effect. Promote the earliest eligible waiter first; then evaluate the new applicant against remaining capacity. |
-| D-6 | Vacant seat with no eligible waiter | Select Option A: if no eligible waiter can be promoted, a new eligible applicant may take the vacant seat. Do not reserve empty capacity indefinitely for ineligible waitlist entries. Option B is not applicable. |
-| D-7 | Externalized course configuration | Course-specific offering identity, capacity, and required prerequisite IDs are maintained outside application source code in an external Java `.properties` file. Load and validate it at startup; changes require restart. The eligibility algorithm remains fixed and requires all configured prerequisite IDs. |
+| D-2 | Active enrollment limit | Project-owner interpretation of "a learner may enroll only once": at most one active enrollment at a time. A voluntary drop terminates that active enrollment; the learner may submit a fresh eligible application, with no previous enrollment or waitlist priority. The lifetime-wide interpretation was also possible from the source wording. The implemented model tracks current enrollment and waitlist state rather than a permanent lifetime enrollment history. |
+| D-3 | Prerequisite model | Project-owner assumption: represent offering requirements and learner completions as sets of prerequisite IDs; require every offering-required ID to be in the learner's completed set. As an implementation decision, check eligibility on application and immediately before promotion using current learner prerequisite data. The source requires prerequisite-based eligibility but does not define representation or ALL/ANY semantics. |
+| D-4 | Waitlist admission and promotion safeguard | The source requires the candidate to choose skip versus retain for an ineligible waiter. Project-owner interpretation: only eligible learners may join the waitlist; if an existing waiter is found ineligible before promotion, permanently cancel/remove that queue registration and continue FIFO. Later eligibility requires a fresh application and new queue position. |
+| D-5 | Existing-waiter priority | Project-owner extension of source FIFO promotion: existing eligible waitlisted learners have priority over new applicants when available capacity is processed. Validate a new application before promotion side effects; promote the earliest eligible waiter first, then evaluate the new applicant against remaining capacity. |
+| D-6 | Vacant seat with no eligible waiter | Project-owner policy resolving an unspecified vacancy scenario: select Option A, allowing a new eligible applicant to take the vacant seat if no eligible waiter can be promoted. This is consistent with the source's available-capacity enrollment criterion, but Option A is not a named source requirement. Option B is not applicable. |
+| D-7 | Externalized course configuration | Project-owner engineering decision: maintain offering identity, capacity, and prerequisite IDs in an external Java `.properties` file, load and validate at startup, and require restart for changes. The source permits a small prototype but does not require externalized configuration. The eligibility semantics remain the D-3 assumption. |
+
+### Source Ambiguities and Project-Owner Interpretations
+
+The assessment requires prerequisite-based eligibility and requires the candidate to state assumptions; it does not define prerequisite representation, ALL versus ANY semantics, grades/course records, or how completion information is obtained. Under D-3, the owner selected prerequisite-ID sets and ALL-required-ID semantics as the minimal prototype model. This is an assumption, not a source-defined algorithm.
+
+The source requires a consistent choice between skipping and retaining an ineligible waiter. Under D-4, the owner interprets skipping as permanent cancellation/removal from the queue, with later eligibility requiring a fresh application and a new position. The assessment does not explicitly require permanent cancellation or loss of queue position.
+
+The source requires FIFO promotion of the earliest eligible learner. Under D-5, the owner extends that ordering to prioritize existing eligible waiters over new applicants; that new-applicant ordering is not explicit in the source.
+
+The source's available-capacity enrollment criterion is compatible with D-6 Option A, but the assessment does not name Option A or define the precise vacant-seat interaction with ineligible waitlist entries. D-6 records the owner's selected policy.
 
 ### D-7 — Externalized course configuration
 
@@ -68,11 +76,11 @@ Load the properties once at startup and do not implement live reload. Registrati
 
 | ID | Decision | Approved baseline | Status |
 |---|---|---|---|
-| A-1 | Java compatibility, build, and testing | IntelliJ may use JDK 23; minimum runtime is Java 21; Maven Wrapper, Maven Compiler Plugin with `maven.compiler.release=21` (`--release 21`), and JUnit 5/Jupiter. Pin Maven distribution, plugins, and dependencies to versions compatible with Java 21. Verify the complete build and tests using JDK 21; a JDK 23 build is optional and must retain release 21. | APPROVED |
-| A-2 | Application interface | A registration service owns all business logic. A small CLI is a thin demonstration interface for input, service invocation, result display, and enrollment/waitlist status only. No frontend, REST/HTTP server, Spring Boot, authentication, or web infrastructure. | APPROVED |
-| A-3 | Operation result representation | Use `RegistrationStatus` enum and a small immutable `OperationResult` carrying status, human-readable message, optional promoted learner ID, and optional missing prerequisite IDs. Business outcomes use statuses `ENROLLED`, `WAITLISTED`, `INELIGIBLE`, `DUPLICATE_ENROLLMENT`, `DUPLICATE_WAITLIST`, `INVALID_REQUEST`, `DROPPED`, `NOT_ENROLLED`, and `OPERATION_FAILED`. Startup configuration and unexpected technical failures use exceptions; do not swallow unexpected failures or treat programming defects as normal outcomes. | APPROVED |
-| A-4 | In-process concurrency | Serialize every operation that inspects or mutates registration state across the complete business transition, including drop/promotion. Reads use the same synchronization boundary or a consistent snapshot. Service instances sharing a store share the same lock/boundary. Use focused tests for competing final-seat applications and duplicate drops; do not add distributed coordination. | APPROVED |
-| A-5 | Persistence | Use an in-memory store for the single configured offering, active enrollments, ordered waitlist, and minimal learner state. Registration state is volatile and resets on process restart. The external D-7 configuration file remains on disk and contains offering data only; it is loaded and validated before initializing an empty store and service. No database or file-based registration persistence. | APPROVED |
+| A-1 | Java compatibility, build, and testing | Project-owner technical choice, not a source-specified Java/build requirement: IntelliJ may use JDK 23; minimum runtime is Java 21; use Maven Wrapper, Maven Compiler Plugin with `maven.compiler.release=21` (`--release 21`), and JUnit 5/Jupiter. Pin compatible versions and verify on JDK 21. | APPROVED |
+| A-2 | Application interface | Project-owner selection of the source-permitted no-starter fallback: a registration service owns business logic and a thin CLI handles input/results/status. No frontend, REST/HTTP server, Spring Boot, authentication, or web infrastructure. This is not a separately numbered acceptance criterion. | APPROVED |
+| A-3 | Operation result representation | Project-owner design choice, not a source-prescribed API/data format: use `RegistrationStatus` and an immutable `OperationResult` with message and optional promotion/missing-prerequisite details. Expected business outcomes use the approved statuses; startup and unexpected technical failures use exceptions. | APPROVED |
+| A-4 | In-process concurrency | Supplementary project-owner robustness decision. AC-6 conditions preservation/testing of concurrency on a starter that uses concurrent requests. Initial discovery found no starter, transaction, or concurrency pattern; the owner nevertheless selected complete-operation shared in-process synchronization and focused final-seat/duplicate-drop tests. No distributed coordination. | APPROVED |
+| A-5 | Persistence | Project-owner implementation choice using the source-permitted in-memory prototype fallback: one in-memory store, with volatile registration state reset on restart. The source does not prescribe this exact store design or lifecycle. External offering configuration is D-7. | APPROVED |
 
 ### A-1 — Java compatibility baseline
 
@@ -90,9 +98,9 @@ All service operations that inspect or mutate shared enrollment/waitlist state m
 
 ## Prerequisite Model
 
-The project owner has approved the set-based prerequisite model in D-3. It is intentionally minimal: an offering requires prerequisite IDs, and a learner is eligible when their completed set contains all required IDs.
+The source requires prerequisite-based eligibility but does not define its data model or all/any semantics. The project owner selected D-3's set-based ALL-prerequisites model as an explicit assumption: an offering requires prerequisite IDs, and a learner is eligible when their completed set contains all required IDs.
 
-Eligibility is checked on application and immediately before promotion. An ineligible application is rejected without creating enrollment or waitlist state. A previously rejected learner may apply again after becoming eligible.
+As an implementation decision, eligibility is checked on application and immediately before promotion using the learner's current prerequisite data. Completion data is prototype input; there is no integration with an authoritative academic record system. An ineligible application is rejected without creating enrollment or waitlist state. A previously rejected learner may apply again after becoming eligible.
 
 ## Approved Application and Enrollment Lifecycle
 
@@ -106,11 +114,13 @@ An application is a request, not a durable enrollment. No rejected-application h
 
 ## Approved Waitlist and Promotion Policy
 
-Only eligible learners are admitted to the waitlist. Each learner can have at most one waitlist entry and cannot be both enrolled and waitlisted.
+The source requires a consistent skip-or-retain policy for ineligible waiters. Under the project owner's D-4 interpretation, only eligible learners are admitted to the waitlist, and a waiter later found ineligible is permanently removed when skipped. Each learner can have at most one waitlist entry and cannot be both enrolled and waitlisted.
 
-The waitlist is FIFO. Immediately before promotion, recheck the selected learner's current eligibility. If found ineligible, cancel and remove that waitlist registration, then continue scanning from the next queue position. Do not retain the old position. If the learner becomes eligible later, they must submit a new application and receive a new queue position.
+The source requires FIFO promotion of the earliest eligible learner and requires the candidate to define skip versus retain behavior. Under D-4, immediately before promotion recheck the selected learner's current eligibility; if ineligible, permanently remove that registration and continue scanning. Do not retain the old position. If the learner becomes eligible later, they must submit a new application and receive a new queue position. Permanent removal and lost position are the owner's selected interpretation, not explicit source details.
 
 ## Approved Request and Vacancy Processing
+
+The source requires safe handling of invalid requests and duplicate drops without corrupting registration state. The owner selected the stronger request-isolation safeguard that invalid, duplicate, and ineligible applications do not cause unrelated queue pruning or promotion; this additional rule is verified by TC-25.
 
 For a new application, perform these checks in order:
 
@@ -122,7 +132,9 @@ For a new application, perform these checks in order:
 6. If an eligible existing waiter is promoted and no seat remains for the applicant, append the applicant to the queue tail once.
 7. If no eligible waiter can use the vacancy, allow the new eligible applicant to take it (approved Option A).
 
-Option A is approved by the project owner. The former Option B, which reserved vacant capacity while waitlist entries remained, is not applicable.
+Option A is the project-owner's approved resolution of the unspecified vacancy scenario. It is consistent with source AC-1's available-capacity enrollment criterion, but the assessment does not name Option A or prescribe this exact interaction. The former Option B, which reserved vacant capacity while waitlist entries remained, is not applicable.
+
+AC-5 requires invalid requests and duplicate drops to return clear results without corrupting enrollment, capacity, or waitlist state. The project owner selected the stronger request-isolation rule that invalid, duplicate, and ineligible application requests do not cause unrelated promotions, queue pruning, or other state changes; TC-25 verifies this additional safeguard.
 
 On a successful drop, process the newly available seat atomically: remove the learner's active enrollment, cancel/remove ineligible waitlist entries encountered, and promote the earliest eligible waiter if present. If no eligible waiter remains, leave the seat available for a later eligible applicant. Do not restore the dropping learner's former seat or waitlist position.
 

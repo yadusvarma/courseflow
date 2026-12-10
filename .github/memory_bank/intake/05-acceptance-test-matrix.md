@@ -2,7 +2,7 @@
 
 ## Test Classification
 
-The approved test framework is JUnit 5/Jupiter. This matrix originated as the implementation acceptance specification; it is not a claim that tests had run when it was written. Implementation verification is recorded in AI Entry 7, with targeted lifecycle and reachability corrections in AI Entry 8.
+JUnit 5/Jupiter is the project-owner's A-1 test-framework choice, not a source requirement. This matrix originated as the implementation test specification; it is not a claim that tests had run when it was written. Implementation verification is recorded in AI Entry 7, with targeted lifecycle and reachability corrections in AI Entry 8.
 
 | Test | Level | Scenario / Preconditions | Inputs | Expected Result | State Change | Invariant |
 |---|---|---|---|---|---|---|
@@ -56,23 +56,37 @@ Every invalid test should assert:
 - No duplicate or partial promoted entry exists.
 - Outcome clearly identifies why it failed.
 
-## Software Acceptance Criteria Mapping
+## Source Assessment Acceptance Criteria Mapping
 
-| Acceptance Criterion | Test IDs |
+The assessment contains exactly seven acceptance criteria, AC-1 through AC-7. The following table maps only those source criteria; supplementary checks are listed separately below.
+
+| Source Acceptance Criterion | Test IDs / Evidence |
 |---|---|
-| 1. Available eligible enrollment | TC-01, TC-06, TC-20, TC-21, TC-24 |
-| 2. Full and duplicate waitlist behavior | TC-02, TC-04, TC-14, TC-24 |
-| 3. Drop and FIFO promotion | TC-07, TC-08, TC-09, TC-10, TC-20, TC-21, TC-22, TC-26 |
-| 4. Ineligible learner handling | TC-05, TC-09, TC-10, TC-11, TC-21, TC-22, TC-23 |
-| 5. Invalid/repeated drop safety | TC-12, TC-13, TC-14 |
-| 6. Core registration coverage/concurrency | TC-01 through TC-26 |
-| 7. AI engineering activity and independent verification | Recorded outside runtime tests in `07-ai-usage-record.md` and project delivery documentation |
-| 8. External configuration loading and validation | TC-27, TC-31 through TC-35 |
-| 9. Configured prerequisite eligibility and restart behavior | TC-28 through TC-30, TC-35 |
-| 10. Approved Java 21 build/runtime compatibility | TC-36 |
-| 11. Service/CLI separation and explicit result values | TC-16, TC-26, TC-37, TC-38 |
-| 12. Synchronized concurrent registration operations | TC-17 through TC-19 |
-| 13. Volatile registration state and persistent offering configuration | TC-35, TC-39 |
+| AC-1: Available capacity and stated prerequisite rule | TC-01, TC-06 |
+| AC-2: Full-capacity waitlisting and duplicate prevention | TC-02, TC-03, TC-04 |
+| AC-3: Drop opens a seat and promotes earliest eligible waiter | TC-07, TC-08 |
+| AC-4: Ineligible learner not enrolled/promoted; selected policy applied consistently | TC-05, TC-09, TC-10, TC-22, TC-23 |
+| AC-5: Invalid requests and duplicate drops are clear and non-corrupting | TC-12, TC-13, TC-14 |
+| AC-6: Required core tests; conditional concurrency clause applies only if the starter uses concurrent requests | TC-01 through TC-15; A-4 concurrency tests are supplementary because discovery found no starter concurrency pattern. |
+| AC-7: AI engineering activity and verification record | `07-ai-usage-record.md` and project delivery documentation |
+
+## Supplementary Project-Owner Decision and Engineering Verification Mapping
+
+These tests verify assumptions and technical decisions selected for this implementation. They are useful coverage, not additional assessment acceptance criteria.
+
+| Supplementary decision / engineering objective | Test IDs |
+|---|---|
+| D-5 existing eligible waiter priority; D-6 vacant-seat Option A | TC-20, TC-21 |
+| D-2 active-enrollment interpretation and reapplication after drop | TC-24 |
+| D-3 prerequisite-set representation and ALL semantics | TC-05, TC-06, TC-11, TC-22, TC-23 |
+| D-4 permanent cancellation/removal and new queue position | TC-09, TC-10, TC-22, TC-23 |
+| Stronger request-isolation/no unrelated promotion safeguard | TC-25 |
+| Atomic staged rollback safeguard | TC-26 |
+| D-7 external configuration and configured prerequisite/lifecycle behavior | TC-27 through TC-35 |
+| A-1 Java 21 compatibility | TC-36 |
+| A-2/A-3 service/CLI separation and explicit result mapping | TC-16, TC-37, TC-38 |
+| A-4 in-process concurrency safeguard | TC-17 through TC-19 |
+| A-5 volatile registration state across restart | TC-39 |
 
 ## Recommended Test Structure
 
@@ -90,7 +104,7 @@ Integration tests should:
 - Verify final state and reported outcomes.
 - Demonstrate the CLI or service entry point.
 
-The approved implementation includes in-process synchronization. At minimum, implement TC-17 and TC-18. TC-19 covers overlapping drop/enrollment operations.
+The project owner selected in-process synchronization under A-4 even though no starter concurrency pattern was found. TC-17 through TC-19 verify this supplementary decision; they are not unconditionally required by source AC-6.
 
 ## Project-Owner Decision Coverage
 
