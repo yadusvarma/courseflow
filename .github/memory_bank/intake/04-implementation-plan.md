@@ -4,9 +4,11 @@
 
 No application starter existed at the planning stage. The approved baseline was a proportionate Java 21-compatible service with a thin CLI, Maven Wrapper, JUnit 5, external startup configuration, and an in-memory registration store. The project owner granted the separate implementation authorization on 2026-12-10; the approved implementation is complete and has undergone final review. The recorded acceptance suite reports 27 passing tests with zero failures or errors. The project is proceeding toward its feature-branch pull request and review. The implementation sequence and rationale below are retained as the plan against which the work was completed.
 
+The source assessment defines exactly AC-1 through AC-7. The service/CLI, Java/Maven/JUnit baseline, external configuration, detailed enrollment lifecycle, active-only interpretation, ALL-prerequisite model, ineligible-waiter cancellation, new-applicant priority, vacant-seat Option A, strict request isolation, and unconditional in-process synchronization are project-owner assumptions or engineering decisions. These classifications are explicit below and in the decision register; they do not add source acceptance criteria.
+
 ## Proposed Architecture
 
-The implementation should remain small:
+The source permits a small service or CLI prototype with an in-memory store if there is no starter. The project owner selected this architecture:
 
 - A startup configuration loader for the one offering. It reads a Java properties file, validates course-specific data, and returns an immutable configuration before the offering or registration service is created.
 - A domain model for the offering, learner, prerequisite sets, active enrollment, and waitlist entries. An application is a request/operation and is not equivalent to an enrollment; rejected application history need not be persisted.
@@ -94,9 +96,9 @@ flowchart TD
     Q -- No --> J
 ```
 
-The approved sequence is request/identity validation, active-enrollment duplicate check, waitlist duplicate check, prerequisite validation, then capacity/waitlist processing. Invalid, duplicate, and ineligible requests cause no mutation and do not trigger unrelated promotion.
+The source requires a clear, non-corrupting response to invalid requests and duplicate drops (AC-5). The approved validation sequence is request/identity validation, active-enrollment duplicate check, waitlist duplicate check, prerequisite validation, then capacity/waitlist processing. The stronger rule that invalid, duplicate, and ineligible requests cause no mutation and do not trigger unrelated promotion is an owner-selected request-isolation safeguard, covered by TC-25.
 
-Existing eligible waitlisted learners have priority. If a valid applicant arrives while capacity is available, repeatedly scan the existing queue in FIFO order while seats and waitlist entries remain. Cancel/remove entries found ineligible; promote the earliest eligible waiter; then check capacity and the remaining queue again. Only when no eligible waiter remains or no capacity remains is the new applicant enrolled into any remaining seat or appended to the queue tail if full. The applicant can never bypass an eligible existing waiter. If no eligible waiter can use the vacancy, the new eligible applicant may take it (approved Option A). A rejected ineligible applicant may apply again after becoming eligible. A learner who voluntarily drops may apply again as a new request, without previous enrollment or waitlist priority.
+The source requires FIFO promotion of the earliest eligible waiter; it does not define existing-waiter priority over a new applicant. D-5 extends FIFO to prioritize existing eligible waiters. If a valid applicant arrives while capacity is available, repeatedly scan the existing queue in FIFO order while seats and waitlist entries remain. Under D-4, cancel/remove entries found ineligible and continue scanning; permanent removal and loss of position are the owner's interpretation of "skip." Only when no eligible waiter remains or no capacity remains is the new applicant enrolled into any remaining seat or appended to the queue tail if full. D-6 Option A lets a new eligible applicant take the vacancy when no eligible waiter remains. This resolves an unspecified scenario and is consistent with the source's available-capacity criterion, but is not a named source policy. D-1 permits a fresh application after rejection. D-2 interprets "a learner may enroll only once" as at most one active enrollment: voluntary drop ends it, and later application is fresh with no previous priority; a lifetime restriction was also possible.
 
 Waitlist reconciliation, promotion, and the new applicant's resulting enrollment/waitlist outcome form one atomic state transition. A failure must leave the pre-operation state unchanged.
 
@@ -120,7 +122,7 @@ flowchart TD
     K --> M
 ```
 
-The drop opens one seat, so the scan removes any ineligible entries encountered and promotes the first eligible entry in FIFO order. If no eligible entry remains, the seat stays vacant for a later eligible applicant. Vacancy and priority policies are approved in D-5 and D-6.
+The source requires a drop to open a seat and promote the earliest eligible waiter according to the documented policy (AC-3/AC-4). The scan removes any ineligible entries encountered and promotes the first eligible entry in FIFO order. Permanent cancellation and new-applicant/vacancy ordering are D-4 through D-6 project-owner policy choices, not detailed source rules. If no eligible entry remains, the seat stays vacant for a later eligible applicant under D-6.
 
 The drop and promotion sequence must be one atomic state transition:
 
@@ -136,7 +138,7 @@ A later application by the learner who dropped is a new request; it receives no 
 
 ## Waitlist Data Structure
 
-Use an ordered structure with FIFO insertion order. An approved promotion check:
+Use an ordered structure with FIFO insertion order. The source requires promotion of the earliest eligible learner and asks the candidate to choose skip or retain. Under D-4, the project owner chose permanent removal of an ineligible waiter, with later eligibility requiring a fresh application and a new position. An approved promotion check:
 
 1. Iterates entries from front to back.
 2. Recomputes learner eligibility.
@@ -145,7 +147,7 @@ Use an ordered structure with FIFO insertion order. An approved promotion check:
 5. If a valid new applicant is being processed, continues filling available seats from the existing queue before allocating a remaining seat to the applicant.
 6. If an ineligible learner later becomes eligible after cancellation, requires a fresh application at the queue tail.
 
-No ineligible learner retains a prior queue position. If the queue contains no eligible learner, the approved Option A allows a new eligible applicant to use vacant capacity.
+No ineligible learner retains a prior queue position under the D-4 owner interpretation. If the queue contains no eligible learner, D-6 Option A allows a new eligible applicant to use vacant capacity; that precise vacancy policy is an owner decision.
 
 ## Capacity and Concurrency Strategy
 
@@ -156,26 +158,26 @@ All state transitions must occur inside one service/store operation:
 - Drop and promotion.
 - Waitlist pruning, promotion, and new-applicant outcome for a valid eligible request; validation must precede any promotion side effect.
 
-Use one shared synchronization boundary for every operation that inspects or mutates registration state. The boundary must cover each complete operation and prevent:
+The source AC-6 concurrency instruction is conditional: preserve an existing transaction/locking pattern and add a focused test where practical if the starter uses concurrent requests. Initial discovery found no starter, transaction, or concurrency mechanism. The project owner nevertheless selected A-4's shared in-process synchronization as an additional engineering safeguard. Use one shared synchronization boundary for every operation that inspects or mutates registration state. The boundary must cover each complete operation and prevent:
 
 - Duplicate enrollment.
 - Duplicate waitlist entries.
 - Enrollment beyond capacity.
 - Lost drop/promotion updates.
 
-Use one shared synchronization boundary for every operation that inspects or mutates registration state, including complete apply, drop/promotion, reconciliation, and status snapshot reads. A synchronized method on one shared `RegistrationService` is acceptable only when all callers use that instance. If multiple service instances share a store, they must use the same lock/boundary; instance-level synchronization on separate instances is insufficient. Reads use the same boundary or return a consistent snapshot so no partial transition is visible. Add focused tests for two applicants competing for the final seat and concurrent duplicate drops.
+Use one shared synchronization boundary for every operation that inspects or mutates registration state, including complete apply, drop/promotion, reconciliation, and status snapshot reads. A synchronized method on one shared `RegistrationService` is acceptable only when all callers use that instance. If multiple service instances share a store, they must use the same lock/boundary; instance-level synchronization on separate instances is insufficient. Reads use the same boundary or return a consistent snapshot so no partial transition is visible. TC-17 through TC-19 verify this owner-selected behavior; they are supplementary engineering tests, not unconditional source acceptance criteria.
 
 Do not introduce distributed locking, database transactions, message brokers, complex concurrent collections, multi-process coordination, or unnecessary executors.
 
 ## Persistence Strategy
 
-Use an in-memory store for the single configured offering, active enrollments, ordered waitlist, and minimal learner state. Registration state is process-local and volatile; active enrollments and waitlist registrations are lost on shutdown and are not restored on restart. At startup, load and validate the persistent external offering configuration, construct the offering, initialize an empty store, then initialize the service.
+The source permits an in-memory store for the no-starter fallback. The project owner selected a store for the single offering, active enrollments, ordered waitlist, and minimal learner state. Registration state is process-local and volatile; active enrollments and waitlist registrations are lost on shutdown and are not restored on restart. At startup, load and validate the persistent external offering configuration (D-7), construct the offering, initialize an empty store, then initialize the service.
 
 The external configuration file stores only course identifier, capacity, and required prerequisite IDs; it never stores registration state. Do not introduce PostgreSQL, MySQL, H2, SQLite, file-based registration persistence, migrations, an ORM, or repository frameworks.
 
 ## Proposed Build and Test Setup
 
-Use Maven and Maven Wrapper. Configure Maven compilation with `maven.compiler.release=21` so the compiler uses `--release 21`, enforcing Java 21 language features, standard-library APIs, and bytecode even when using JDK 23. Do not independently set source and target or use Java 22/23 APIs or preview features. Use JUnit 5/Jupiter and a pinned Maven test runner. Pin Maven distribution, compiler/test plugins, and dependencies to versions verified to run on Java 21.
+The Java 21/Maven Wrapper/JUnit 5 baseline is project-owner choice A-1, not a source-prescribed technology. Configure Maven compilation with `maven.compiler.release=21` so the compiler uses `--release 21`, enforcing Java 21 language features, standard-library APIs, and bytecode even when using JDK 23. Do not independently set source and target or use Java 22/23 APIs or preview features. Use JUnit 5/Jupiter and a pinned Maven test runner. Pin Maven distribution, compiler/test plugins, and dependencies to versions verified to run on Java 21.
 
 Required implementation verification: run the complete compile and test suite using JDK 21, verify the release-21 setting, and record actual commands/results. A supplementary JDK 23 build is optional and must retain release 21. A JDK 23-only IntelliJ build is insufficient compatibility evidence. At the planning stage, no build files, wrappers, dependencies, or application code had yet been created. The authorized implementation subsequently completed these items as recorded in AI Entry 7.
 
@@ -281,10 +283,10 @@ Completion:
 
 ### Phase 5 - Concurrency and edge testing
 
-Objective: verify safety under relevant request overlap.
+Objective: verify the project-owner-selected A-4 safeguard under relevant request overlap.
 
 Tasks:
-- Add required focused concurrency tests for competing final-seat applications and concurrent duplicate drops.
+- Add focused supplementary tests for competing final-seat applications and concurrent duplicate drops.
 - Verify competing applications for the final seat and concurrent duplicate drops through the shared synchronization boundary.
 - Stress duplicate enrollment/drop scenarios within one process.
 
@@ -294,9 +296,10 @@ Verification:
 - Capacity never exceeds limit.
 - Waitlist has no duplicates.
 - Drop/promotion leaves consistent state.
+- TC-17 through TC-19 verify A-4; these tests are not unconditional requirements in source AC-6 because no starter concurrency pattern existed.
 
 Completion:
-- Focused concurrency tests pass; no non-concurrent limitation substitutes for the approved synchronization behavior.
+- Focused supplementary concurrency tests pass and verify the approved synchronization behavior.
 
 ### Phase 6 - Documentation and final verification
 

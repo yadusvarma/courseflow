@@ -7,7 +7,7 @@ Repository contents were inspected from the workspace and Git metadata. No sourc
 ## Actual Repository Structure
 
 - At initial discovery, `README.md` contained placeholder project text. It has since been updated to identify CourseFlow.
-- The source requirements brief was present in the repository root during initial discovery. It was not available at its recorded path during the latest documentation review; the exact file availability should be rechecked before implementation.
+- The source requirements brief was present in the repository root during initial discovery. At a later review it was unavailable at its previously recorded repository path. This is a repository-location observation, not a claim that the assessment brief was never supplied or examined; the brief's requirements were used, and implementation has since been completed.
 - `.gitignore` is a generic Java-oriented ignore file.
 - `.idea/` contains IntelliJ IDEA project metadata:
   - JDK 23 is configured.
@@ -52,7 +52,7 @@ Repository contents were inspected from the workspace and Git metadata. No sourc
 
 The source requirements permit a small service or command-line prototype with an in-memory store when no starter exists.
 
-The project owner has approved a Java service plus thin CLI using Java 21 as the minimum runtime/compiler release, Maven Wrapper, JUnit 5, a synchronized in-memory registration store, and explicit result types. IntelliJ's existing JDK 23 remains a development environment fact; it does not replace required Java 21 verification. See `03-assumptions-and-decisions.md` for the approved technical baseline.
+The source permits a small service or CLI prototype with an in-memory store when no starter exists. The project owner selected a Java service plus thin CLI using Java 21 as the minimum runtime/compiler release, Maven Wrapper, JUnit 5, a synchronized in-memory registration store, and explicit result types. IntelliJ's existing JDK 23 remains a development environment fact. Initial discovery found no existing transaction or concurrency mechanism; synchronization was subsequently selected as an additional project-owner engineering safeguard. The implementation is complete. See `03-assumptions-and-decisions.md` for the owner decisions.
 
 ## Reusable Components
 
